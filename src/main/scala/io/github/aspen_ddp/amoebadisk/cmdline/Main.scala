@@ -24,10 +24,7 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
 
   private def serveArgs(p: ArgParser): List[OptionDef[?, AmoebaDiskArgs]] =
     import p.*
-    List(
-      clientConfigArg(p),
-      bootstrapHostOption(p),
-
+    clientArgs(p) ::: List(
       networkCacheDirOption(p,
         "Directory in which to cache network lookups across restarts. It must not be shared by two processes")
     )
@@ -46,9 +43,7 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
 
   private def createArgs(p: ArgParser): List[OptionDef[?, AmoebaDiskArgs]] =
     import p.*
-    List(
-      clientConfigArg(p),
-      bootstrapHostOption(p),
+    clientArgs(p) ::: List(
       diskNameArg(p, "Name of the new virtual disk"),
       sizeArg(p, "<size>", "Disk size in bytes, with an optional K, M, G or T binary suffix"),
       opt[String]("group").required().valueName("<group-name>").
@@ -84,9 +79,7 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
 
   private def setWriteCacheArgs(p: ArgParser): List[OptionDef[?, AmoebaDiskArgs]] =
     import p.*
-    List(
-      clientConfigArg(p),
-      bootstrapHostOption(p),
+    clientArgs(p) ::: List(
       diskNameArg(p, "Name of the virtual disk"),
       arg[String]("<mode>").text(s"One of: $writeCacheLabels").
         validate(x => oneOf(WriteCache.parse(x), "Write cache", writeCacheLabels)).
@@ -95,9 +88,7 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
 
   private def setAccessArgs(p: ArgParser): List[OptionDef[?, AmoebaDiskArgs]] =
     import p.*
-    List(
-      clientConfigArg(p),
-      bootstrapHostOption(p),
+    clientArgs(p) ::: List(
       diskNameArg(p, "Name of the virtual disk"),
       arg[String]("<mode>").text(s"One of: $accessLabels").
         validate(x => oneOf(DiskAccess.parse(x), "Access", accessLabels)).
@@ -106,18 +97,14 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
 
   private def growArgs(p: ArgParser): List[OptionDef[?, AmoebaDiskArgs]] =
     import p.*
-    List(
-      clientConfigArg(p),
-      bootstrapHostOption(p),
+    clientArgs(p) ::: List(
       diskNameArg(p, "Name of the virtual disk to grow"),
       sizeArg(p, "<new-size>", "New disk size in bytes, with an optional K, M, G or T binary suffix"),
     )
 
   private def deleteArgs(p: ArgParser): List[OptionDef[?, AmoebaDiskArgs]] =
     import p.*
-    List(
-      clientConfigArg(p),
-      bootstrapHostOption(p),
+    clientArgs(p) ::: List(
       diskNameArg(p, "Name of the virtual disk to delete"),
     )
 
@@ -127,7 +114,7 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
     Command("create", "Creates a new virtual disk", createArgs,
       c => create_disk(c.session, c.diskName, c.diskGroupName, c.diskSize, c.diskBlockSize,
         DiskSettings(c.writeCache, c.access))),
-    Command("list", "Lists all virtual disks", configOnlyArgs,
+    Command("list", "Lists all virtual disks", clientArgs,
       c => list_disks(c.session)),
     Command("grow", "Grows a virtual disk", growArgs,
       c => grow_disk(c.session, c.diskName, c.diskSize)),

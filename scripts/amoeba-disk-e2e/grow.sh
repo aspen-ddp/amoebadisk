@@ -29,7 +29,7 @@ case $MODE in
   resize)
     if [[ $ASPEN_FIRST == 1 ]]; then
       [[ -n $CLIENT_CONFIG ]] || die "set CLIENT_CONFIG"
-      "$AMOEBA_DISK" grow "$CLIENT_CONFIG" "$DISK" "$NEW_SIZE"
+      "$AMOEBA_DISK" grow --config "$CLIENT_CONFIG" "$DISK" "$NEW_SIZE"
     fi
     if ! targetcli "/backstores/user:aspen/$DISK" set attribute "dev_size=$bytes"; then
       echo "targetcli refused dev_size; writing configfs attrib/dev_size" >&2

@@ -29,17 +29,18 @@ marked *verify on first run* could not be checked without root.
   across the group's pools, so it can grow larger than any one pool. For example, with an existing device set
   `<devset>` (`aspen` is the program of the Aspen repository):
 
-      aspen create-pool <client-config> amoeba-disk-pool-1 random-access-reed-solomon 16 10 12 <devset> \
+      aspen create-pool amoeba-disk-pool-1 random-access-reed-solomon 16 10 12 <devset> \
           --backend fsif --max-object-size 5120000 --segment-count <n>
-      aspen show-pool <client-config> amoeba-disk-pool-1        # note its "Max Slice Size"
-      aspen create-allocation-group <client-config> amoeba-disk-group 0 random-access-reed-solomon 16 10 12 \
+      aspen show-pool amoeba-disk-pool-1        # note its "Max Slice Size"
+      aspen create-allocation-group amoeba-disk-group 0 random-access-reed-solomon 16 10 12 \
           --max-slice-size <pool's max slice size>
-      aspen add-pool-to-group <client-config> amoeba-disk-pool-1 amoeba-disk-group
+      aspen add-pool-to-group amoeba-disk-pool-1 amoeba-disk-group
 
   The group's IDA must match its pools', and its `--max-slice-size` must be no larger than any member's: it is a
-  floor every member meets. Add more pools the same way as the disk grows. (The client config file is the first
-  argument of every command that talks to a running system. `create-pool` also requires `--segment-count`, the
-  objects each store can hold.)
+  floor every member meets. Add more pools the same way as the disk grows. (These commands, and `amoeba-disk`'s, find
+  the client config through `--config <file>`, `ASPEN_CLIENT_CONFIG`, or an `aspen-client-config.yaml` in the
+  current directory or a parent; see "Selecting a system" in Aspen's `docs/Operation.md`. `create-pool` also
+  requires `--segment-count`, the objects each store can hold.)
 
 ## Walk-through: one machine, from nothing
 This makes a test system in `local/`, which git ignores, and mounts a disk from it on `/mnt/vd1`. The prerequisites
@@ -57,15 +58,15 @@ Create the system and start its host. Leave the host running, and use a second t
     ../../aspen/aspen bootstrap bootstrap-host bootstrap-host 127.0.0.1 replication 2 3 3
     ../../aspen/aspen host bootstrap-host
 
-`bootstrap` wrote `aspen-client-config.yaml`, which every later command needs. Create an allocation group, a pool in it,
-and the disk:
+`bootstrap` wrote `aspen-client-config.yaml`, which every later command run from `local/` finds on its own. Create an
+allocation group, a pool in it, and the disk:
 
-    ../../aspen/aspen create-allocation-group aspen-client-config.yaml agroup 0 random-access-reed-solomon 16 10 12 \
+    ../../aspen/aspen create-allocation-group agroup 0 random-access-reed-solomon 16 10 12 \
         --max-slice-size 524288
-    ../../aspen/aspen create-pool aspen-client-config.yaml fsifpool random-access-reed-solomon 16 10 12 bootstrap \
+    ../../aspen/aspen create-pool fsifpool random-access-reed-solomon 16 10 12 bootstrap \
         --backend fsif --max-object-size 5242880 --segment-count 10240
-    ../../aspen/aspen add-pool-to-group aspen-client-config.yaml fsifpool agroup
-    ../amoeba-disk create aspen-client-config.yaml vd1 10G --group agroup
+    ../../aspen/aspen add-pool-to-group fsifpool agroup
+    ../amoeba-disk create vd1 10G --group agroup
 
 Serve it over iSCSI on 127.0.0.1, log in, format, mount, and run a short fio job (`SMOKE=0` skips fio):
 
@@ -76,11 +77,11 @@ Serve it over iSCSI on 127.0.0.1, log in, format, mount, and run a short fio job
 `local/bootstrap-host` and `local/aspen-client-config.yaml`, and nothing else that you keep in `local/`.
 
 ## 1. Create the disk
-    amoeba-disk create <client-config> vd1 10G --group amoeba-disk-group [--write-cache write-through|write-back] \
+    amoeba-disk create vd1 10G --group amoeba-disk-group [--write-cache write-through|write-back] \
         [--access single|alua]
 
 The size must be a multiple of the logical block size (4096 by default; `--block-size 512` is available).
-`amoeba-disk list <client-config>` shows it, with its settings. "Write cache" and "Two hosts" below explain the two
+`amoeba-disk list` shows it, with its settings. "Write cache" and "Two hosts" below explain the two
 options; the defaults are `write-through` and `single`. The kernel's TCMU device must use the same block size, which
 step 4 sets with `hw_block_size`.
 
@@ -92,7 +93,7 @@ The policy lets root own `org.kernel.TCMUService1` and lets anyone (targetcli) c
 package's `/etc/dbus-1/system.d/tcmu-runner.conf` may already allow the same; leaving both installed is harmless.
 
 ## 3. Start the daemon
-    sudo amoeba-disk serve <client-config> --network-cache-dir /var/lib/aspen/amoeba-disk-cache
+    sudo amoeba-disk serve --config <client-config> --network-cache-dir /var/lib/aspen/amoeba-disk-cache
 
 It must run as root (it maps the TCMU rings, writes configfs and owns the D-Bus name) and exits with
 `Error: amoeba-disk serve must run as root` otherwise. The `amoeba-disk` launcher passes
@@ -171,8 +172,8 @@ the first ext4 mount (lazy-init zeroout).
   and expect to check or restore the filesystem after a crash.
 * **Changing the settings.**
 
-      amoeba-disk set-write-cache <client-config> vd1 write-through|write-back
-      amoeba-disk set-access <client-config> vd1 single|alua
+      amoeba-disk set-write-cache vd1 write-through|write-back
+      amoeba-disk set-access vd1 single|alua
 
   A change takes effect once each server of the disk has been restarted or its backstore re-added. Then log in again or
   rescan on the initiator. Unmount first if the disk is still write-back. `alua` with `write-back` is refused. Change
@@ -192,7 +193,7 @@ the first ext4 mount (lazy-init zeroout).
     `user_<N>` directory containing `vd1` is yours). The kernel sends amoeba-disk serve a reconfig, which commits the
     grow in Aspen before replying; the initiator then gets a CAPACITY DATA HAS CHANGED unit attention
     (*verify on first run*). targetcli has no resize command for user backstores.
-  * Run `amoeba-disk grow <client-config> vd1 <new-size>` first, then set `dev_size` as above. Until then the device
+  * Run `amoeba-disk grow vd1 <new-size>` first, then set `dev_size` as above. Until then the device
     keeps serving its old size, and a daemon restart in between still opens it (a kernel size smaller than the Aspen
     size is fine).
   * Re-create the backstore at the larger size: the add grows the Aspen disk to match.
@@ -238,7 +239,7 @@ wants, which then takes the disk. **Failover has not been run between two machin
 
 **Create the disk**, always write-through:
 
-    amoeba-disk create <client-config> vd1 10G --group amoeba-disk-group --access alua
+    amoeba-disk create vd1 10G --group amoeba-disk-group --access alua
 
 **Configure both hosts.** `scripts/amoeba-disk-e2e/alua-host.sh 1` on one and `alua-host.sh 2` on the other do all of
 this:
@@ -330,8 +331,8 @@ while exactly the present size works.
 **Changing the access mode**
 
 From `single` to `alua`:
-1. If the disk is write-back, unmount it and run `amoeba-disk set-write-cache <client-config> vd1 write-through`.
-2. `amoeba-disk set-access <client-config> vd1 alua`.
+1. If the disk is write-back, unmount it and run `amoeba-disk set-write-cache vd1 write-through`.
+2. `amoeba-disk set-access vd1 alua`.
 3. Unmount the disk and restart the server that serves it now. **Do this before the second host is added.** Until then
    that server may still acknowledge writes from memory, and it still works as the only owner.
 4. Configure both hosts and the initiator as above. If `setup.sh` configured the first one, run `teardown.sh` there
@@ -341,7 +342,7 @@ From `alua` to `single`:
 1. Unmount the disk and log out of both hosts.
 2. **Stop `amoeba-disk serve` on every other host**, or delete its backstore of the disk. A server still in `alua` mode
    could take the disk back.
-3. `amoeba-disk set-access <client-config> vd1 single`.
+3. `amoeba-disk set-access vd1 single`.
 4. Restart the remaining server and log in to it alone. It takes the disk when it starts, and first waits
    about 5.5 s if the last owner did not release it.
 
@@ -350,7 +351,7 @@ From `alua` to `single`:
     sudo scripts/amoeba-disk-e2e/teardown.sh
 
 This logs out, deletes the target and backstore, and kills amoeba-disk serve (`KEEP_SERVER=1` keeps it). It does not
-delete the Aspen disk (`amoeba-disk delete <client-config> vd1`) or the D-Bus policy.
+delete the Aspen disk (`amoeba-disk delete vd1`) or the D-Bus policy.
 
 ## Troubleshooting
 * **The amoeba-disk serve log** records each device add, remove and reconfig, and every failure. A failed add names the

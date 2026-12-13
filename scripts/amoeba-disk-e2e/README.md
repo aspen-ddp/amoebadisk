@@ -16,7 +16,7 @@ Aspen system to a mounted disk.
   `multipath-tools` and `dmsetup` on the initiator of `alua-failover.sh`.
 * tcmu-runner stopped and disabled (`systemctl disable --now tcmu-runner`). amoeba-disk serve replaces it, and the
   scripts refuse to run while it is active.
-* A running Aspen system, a client config, and an existing disk (`amoeba-disk create <client-config> vd1 10G --group
+* A running Aspen system, a client config, and an existing disk (`amoeba-disk create vd1 10G --group
   <group>`).
 * The launcher's classpath cache: run `./amoeba-disk --help` once as yourself first, and again after each `sbt
   publishLocal` in Aspen, so that root does not invoke sbt. Under `sudo`, pass `JAVA_HOME` if java is not on root's PATH.
@@ -50,7 +50,7 @@ reachable from both: bootstrap it with an address of its own, not 127.0.0.1. The
 The hosts must not be suspended or paused during the test. `docs/amoeba-disk-tcmu-setup.md`, "Two hosts", explains the
 configuration and has the `multipath.conf`.
 
-1. Create the disk: `amoeba-disk create <client-config> vd1 10G --group <group> --access alua`.
+1. Create the disk: `amoeba-disk create vd1 10G --group <group> --access alua`.
 2. On each host, with a checkout built there and the client config copied to it:
 
        sudo CLIENT_CONFIG=<client-config> HOST_IP=<this host's address> INITIATOR_IQN=<iqn> \

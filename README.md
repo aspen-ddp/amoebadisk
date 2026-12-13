@@ -29,17 +29,19 @@ Run `sbt publishLocal` in Aspen again after any change to it that should be seen
 need no running Aspen system.
 
 ## Managing disks
-Disks are managed with the `amoeba-disk` program (all commands also
-take the usual `--bootstrap-host` option):
+Disks are managed with the `amoeba-disk` program. Every command finds the Aspen client config the way Aspen's own
+CLI does: `--config <file>` or `--system <name>`, else the `ASPEN_CLIENT_CONFIG` or `ASPEN_SYSTEM` environment
+variable, else `aspen-client-config.yaml` in the current directory or a parent (see "Selecting a system" in Aspen's
+`docs/Operation.md`). All commands also take the usual `--bootstrap-host` option.
 
 ```
-amoeba-disk create <client-config> <disk-name> <size> --group <group-name> [--block-size 512|4096]
+amoeba-disk create <disk-name> <size> --group <group-name> [--block-size 512|4096]
     [--write-cache write-through|write-back] [--access single|alua]
-amoeba-disk list <client-config>
-amoeba-disk grow <client-config> <disk-name> <new-size>
-amoeba-disk delete <client-config> <disk-name>
-amoeba-disk set-write-cache <client-config> <disk-name> write-through|write-back
-amoeba-disk set-access <client-config> <disk-name> single|alua
+amoeba-disk list
+amoeba-disk grow <disk-name> <new-size>
+amoeba-disk delete <disk-name>
+amoeba-disk set-write-cache <disk-name> write-through|write-back
+amoeba-disk set-access <disk-name> single|alua
 ```
 
 Sizes are byte counts with an optional `K`, `M`, `G` or `T` binary suffix (`100G`). The size must be a multiple of
@@ -64,7 +66,7 @@ changing either of them on a disk that is in use.
 they can be exported as iSCSI LUNs. It replaces tcmu-runner, which must be stopped, and must run as root:
 
 ```
-sudo amoeba-disk serve <client-config> [--network-cache-dir <dir>] [--bootstrap-host ...]
+sudo amoeba-disk serve --config <file> [--network-cache-dir <dir>] [--bootstrap-host ...]
 ```
 
 It owns the `org.kernel.TCMUService1` D-Bus name (install `deploy/dbus/org.kernel.TCMUService1.conf` in

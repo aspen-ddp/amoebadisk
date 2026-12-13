@@ -46,14 +46,15 @@ server_pid() {
   echo "${pids%%$'\n'*}"
 }
 
-# The client config a running amoeba-disk serve was started with: the argument after the main class and "serve" on its
-# command line
+# The client config a running amoeba-disk serve was started with: the argument after the main class, "serve" and
+# "--config" on its command line
 server_config() {
   local args i
   mapfile -d '' args <"/proc/$1/cmdline"
-  for ((i = 0; i + 2 < ${#args[@]}; i++)); do
-    if [[ ${args[i]} == io.github.aspen_ddp.amoebadisk.cmdline.Main && ${args[i + 1]} == serve ]]; then
-      echo "${args[i + 2]}"
+  for ((i = 0; i + 3 < ${#args[@]}; i++)); do
+    if [[ ${args[i]} == io.github.aspen_ddp.amoebadisk.cmdline.Main && ${args[i + 1]} == serve &&
+          ${args[i + 2]} == --config ]]; then
+      echo "${args[i + 3]}"
       return 0
     fi
   done
@@ -92,7 +93,7 @@ start_server() {
   touch "$LOG"
   lines="$(wc -l < "$LOG")"
   # Its own session, so that a ^C to this script does not reach it
-  setsid "$AMOEBA_DISK" serve "$CLIENT_CONFIG" --network-cache-dir "$NETWORK_CACHE_DIR" </dev/null >>"$LOG" 2>&1 &
+  setsid "$AMOEBA_DISK" serve --config "$CLIENT_CONFIG" --network-cache-dir "$NETWORK_CACHE_DIR" </dev/null >>"$LOG" 2>&1 &
   # The launcher, which exits with the JVM
   pid=$!
   deadline=$((SECONDS + START_TIMEOUT))

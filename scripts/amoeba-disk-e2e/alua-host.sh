@@ -110,7 +110,7 @@ check_disk() {
   local access listed bytes given
   access="$(awk -v d="$DISK" '$1 == d { print $(NF - 1) }' <<<"$1")"
   [[ -n $access ]] ||
-    die "no disk $DISK; create it with: amoeba-disk create $CLIENT_CONFIG $DISK $SIZE --group <group> --access alua"
+    die "no disk $DISK; create it with: amoeba-disk create --config $CLIENT_CONFIG $DISK $SIZE --group <group> --access alua"
   [[ $access == alua ]] || die "disk $DISK has access mode $access, not alua; create one with --access alua"
   listed="$(awk -v d="$DISK" '$1 == d { print $2, $3 }' <<<"$1")"
   bytes="$(size_bytes "$SIZE")" || exit 1
@@ -126,7 +126,7 @@ if [[ -d "$(tpg_dir "$OTHER")/lun/lun_0" ]] && tpg_enabled "$OTHER"; then
   die "portal group $OTHER of $IQN is enabled here, so this machine is host $OTHER; run teardown.sh first"
 fi
 
-disks="$("$AMOEBA_DISK" list "$CLIENT_CONFIG")" || die "amoeba-disk list failed:"$'\n'"$disks"
+disks="$("$AMOEBA_DISK" list --config "$CLIENT_CONFIG")" || die "amoeba-disk list failed:"$'\n'"$disks"
 check_disk "$disks"
 
 modprobe target_core_user
