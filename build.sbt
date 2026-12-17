@@ -9,7 +9,7 @@ lazy val root = (project in file(".")).
     version      := "0.1-SNAPSHOT",
     scalaVersion := "3.7.3",
     organization := "io.github.aspen-ddp",
-    homepage     := Some(url("https://github.com/aspen-ddp/amoeba-disk")),
+    homepage     := Some(url("https://github.com/aspen-ddp/amoebadisk")),
 
     scalacOptions ++= Seq("-feature", "-deprecation"),
 

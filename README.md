@@ -1,4 +1,4 @@
-# amoeba-disk
+# amoebadisk
 Amoeba disks are virtual block devices stored in [Aspen](https://github.com/aspen-ddp/aspen), a distributed data platform. The `amoeba-disk` program
 manages them and serves them to the Linux kernel's TCMU target, which can export them as iSCSI LUNs. A disk can be served
 by one host, or by two with multipath failover.
