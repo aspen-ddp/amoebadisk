@@ -17,8 +17,8 @@ import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.util.{Failure, Success}
 import scala.util.control.NonFatal
 
-/** The `amoeba-disk` command line program */
-object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
+/** The `amoebadisk` command line program */
+object Main extends CommandLineProgram[AmoebaDiskArgs]("amoebadisk"):
 
   def emptyArgs: AmoebaDiskArgs = AmoebaDiskArgs()
 
@@ -110,7 +110,7 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
 
   val Commands: List[Command[AmoebaDiskArgs]] = List(
     Command("serve", "Serves virtual disks to the Linux kernel's TCMU target (requires root)", serveArgs,
-      c => run_amoeba_disk_server(c.session, c.client.networkCacheDir)),
+      c => run_amoebadisk_server(c.session, c.client.networkCacheDir)),
     Command("create", "Creates a new virtual disk", createArgs,
       c => create_disk(c.session, c.diskName, c.diskGroupName, c.diskSize, c.diskBlockSize,
         DiskSettings(c.writeCache, c.access))),
@@ -226,9 +226,9 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
       case Failure(err) =>
         println(s"Error: ${diskErrorMessage(err).getOrElse(s"deleting disk failed: ${err.getMessage}")}")
 
-  def run_amoeba_disk_server(session: ClientSession, onetworkCacheDir: Option[os.Path] = None): Int = {
+  def run_amoebadisk_server(session: ClientSession, onetworkCacheDir: Option[os.Path] = None): Int = {
     if Libc.geteuid() != 0 then
-      println("Error: amoeba-disk serve must run as root")
+      println("Error: amoebadisk serve must run as root")
       return 1
 
     configureLogging()
@@ -277,7 +277,7 @@ object Main extends CommandLineProgram[AmoebaDiskArgs]("amoeba-disk"):
     0 // unreachable
   }
 
-  /** The `amoeba-disk serve` netlink loop: never returns, except by a fatal exception from one of its arguments.
+  /** The `amoebadisk serve` netlink loop: never returns, except by a fatal exception from one of its arguments.
     *
     * Each event is handed to `onEvent` and its status is replied when the Future completes, so a slow add does not
     * hold up other events. A failed `onEvent` replies `-EIO`. A `receive` failure (e.g. ENOBUFS when the kernel's

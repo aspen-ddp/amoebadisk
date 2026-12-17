@@ -223,7 +223,7 @@ final class TcmuService(kernel: TcmuKernel,
                 a.step = "acquire"
                 mapped(withTimeout("acquired", d.acquire()))(PartialFunction.empty)
             acquired.flatMap: _ =>
-              // The size as of the acquire, if any: a concurrent amoeba-disk grow may have changed it since the open
+              // The size as of the acquire, if any: a concurrent amoebadisk grow may have changed it since the open
               val size = d.geometry.size
               if k.size > size then
                 a.step = "grow"

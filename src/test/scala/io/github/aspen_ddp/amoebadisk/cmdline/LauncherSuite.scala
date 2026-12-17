@@ -19,13 +19,13 @@ class LauncherSuite extends AnyFunSuite with Matchers:
 
     os.makeDir.all(bin)
     os.makeDir.all(repo / "classes")
-    os.write(repo / "target" / "amoeba-disk-classpath", (repo / "classes").toString, createFolders = true)
+    os.write(repo / "target" / "amoebadisk-classpath", (repo / "classes").toString, createFolders = true)
     os.makeDir.all(jdk / "bin")
 
     // A child process writes the two executables. A process another suite forks while this one has them open for
     // writing would inherit the descriptor, and running them would then fail with "Text file busy".
     os.proc("bash", "-c", "cp \"$1\" \"$2\" && cat > \"$3\" && chmod 755 \"$2\" \"$3\"", "setup",
-      os.pwd / "amoeba-disk", repo / "amoeba-disk", jdk / "bin" / "java").call(
+      os.pwd / "amoebadisk", repo / "amoebadisk", jdk / "bin" / "java").call(
       stdin = "#!/bin/bash\nprintf '%s\\n' \"$PWD\" \"$@\"\nexit ${FAKE_RC:-0}\n")
 
     def launch(command: os.Path, args: Seq[String] = Nil, cwd: os.Path = dir, rc: Int = 0,
@@ -40,26 +40,26 @@ class LauncherSuite extends AnyFunSuite with Matchers:
 
   private def withSandbox(fn: Sandbox => Unit): Unit =
     // The real path, as the launched process reports its working directory, in case the temp directory is a link
-    val dir = os.Path(os.temp.dir(prefix = "amoeba-disk-launcher", deleteOnExit = false).toNIO.toRealPath())
+    val dir = os.Path(os.temp.dir(prefix = "amoebadisk-launcher", deleteOnExit = false).toNIO.toRealPath())
     try
       fn(Sandbox(dir))
     finally
       os.remove.all(dir)
 
-  test("the launcher runs amoeba-disk"):
+  test("the launcher runs amoebadisk"):
     withSandbox: s =>
-      s.launch(s.repo / "amoeba-disk").mainClass shouldBe programMain
+      s.launch(s.repo / "amoebadisk").mainClass shouldBe programMain
 
   test("links to the launcher, chained and relative ones too, run it from its own repository"):
     withSandbox: s =>
-      os.symlink(s.bin / "other", s.repo / "amoeba-disk")
+      os.symlink(s.bin / "other", s.repo / "amoebadisk")
       os.symlink(s.bin / "relative", os.rel / "other")
       s.launch(s.bin / "other").mainClass shouldBe programMain
       s.launch(s.bin / "relative").mainClass shouldBe programMain
 
   test("arguments, the working directory and the exit status pass through"):
     withSandbox: s =>
-      val r = s.launch(s.repo / "amoeba-disk", Seq("a b", "rel/path"), cwd = s.bin, rc = 7)
+      val r = s.launch(s.repo / "amoebadisk", Seq("a b", "rel/path"), cwd = s.bin, rc = 7)
       r.exitCode shouldBe 7
       r.cwd shouldBe s.bin.toString
       r.args shouldBe List("a b", "rel/path")
@@ -67,7 +67,7 @@ class LauncherSuite extends AnyFunSuite with Matchers:
   test("an Aspen jar newer than the cached classpath makes the launcher ask sbt for it again"):
     withSandbox: s =>
       val jar = s.dir / "ivy" / "aspen_3.jar"
-      val cache = s.repo / "target" / "amoeba-disk-classpath"
+      val cache = s.repo / "target" / "amoebadisk-classpath"
       os.write(jar, "", createFolders = true)
       os.write.over(cache, s"${s.repo / "classes"}:$jar")
 
@@ -79,10 +79,10 @@ class LauncherSuite extends AnyFunSuite with Matchers:
 
       val now = System.currentTimeMillis()
       os.mtime.set(jar, now - 60000)
-      s.launch(s.repo / "amoeba-disk", env = env).mainClass shouldBe programMain
+      s.launch(s.repo / "amoebadisk", env = env).mainClass shouldBe programMain
       sbtRuns shouldBe 0
 
       os.mtime.set(jar, now - 10000)
       os.mtime.set(cache, now - 30000)
-      s.launch(s.repo / "amoeba-disk", env = env).mainClass shouldBe programMain
+      s.launch(s.repo / "amoebadisk", env = env).mainClass shouldBe programMain
       sbtRuns shouldBe 1

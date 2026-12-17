@@ -1,6 +1,6 @@
 ## Project Overview
 
-amoeba-disk provides virtual block devices stored in Aspen, and a daemon that serves them to the Linux kernel's TCMU target,
+amoebadisk provides virtual block devices stored in Aspen, and a daemon that serves them to the Linux kernel's TCMU target,
 to be exported over iSCSI. It is written in Scala 3. `README.md` describes it for users.
 
 ## Aspen
@@ -21,8 +21,8 @@ Package root: `src/main/scala/io/github/aspen_ddp/amoebadisk/`. **Read `CLAUDE.m
 | Path | Holds |
 |---|---|
 | `src/main/java/.../tcmu/dbus` | The D-Bus interface, in Java because dbus-java needs Java generic signatures |
-| `docs/amoeba-disk-tcmu-setup.md` | The operator guide |
-| `scripts/amoeba-disk-e2e/` | Root-only end-to-end scripts for a real kernel |
+| `docs/amoebadisk-tcmu-setup.md` | The operator guide |
+| `scripts/amoebadisk-e2e/` | Root-only end-to-end scripts for a real kernel |
 | `deploy/dbus/` | The D-Bus policy |
 | `submodules/tcmu-runner` | Reference for kernel interaction and SCSI behavior. Not built |
 | `docs/superpowers/specs/archive/` | Dated designs (`vdisk` is the project's former name) |
@@ -31,7 +31,7 @@ Package root: `src/main/scala/io/github/aspen_ddp/amoebadisk/`. **Read `CLAUDE.m
 - `sbt test`, or `sbt 'testOnly *TestName -- -z "test substring"'` for one test
 - Tests run a whole Aspen system in memory with Aspen's fixtures (`IntegrationTestSuite`, `TestNetwork`, `LaggingStores`,
   `PinAudit`), which come from its test jar
-- `scripts/amoeba-disk-e2e` needs root and a kernel with TCMU, so nothing runs it automatically
+- `scripts/amoebadisk-e2e` needs root and a kernel with TCMU, so nothing runs it automatically
 
 ## Development Rules
 - Prefer Scala 3 "quiet mode" syntax. Braces should still be used when they clearly enhance readability

@@ -5,7 +5,7 @@ val aspenVersion = "0.6-SNAPSHOT"
 lazy val root = (project in file(".")).
   settings(
 
-    name         := "amoeba-disk",
+    name         := "amoebadisk",
     version      := "0.1-SNAPSHOT",
     scalaVersion := "3.7.3",
     organization := "io.github.aspen-ddp",

@@ -24,7 +24,8 @@ final case class DiskInfo(name: String,
   * creation.
   */
 object DiskConfig:
-  /** Registry namespace for disk names */
+  /** Registry namespace for disk names. It keeps the project's old name, amoeba-disk: disk names are stored under it, so
+    * changing it would lose every existing disk. */
   val RegistryNamespace: String = "amoeba-disk"
 
   val SizeKey: Key = Key("size")

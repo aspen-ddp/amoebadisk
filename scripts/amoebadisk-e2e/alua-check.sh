@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that the kernel's TCMU target passes ALUA commands (REPORT TARGET PORT GROUPS, SET TARGET PORT GROUPS) through
-# to amoeba-disk serve. Run as root after setup.sh, against a running server. The disk may be mounted but should be
+# to amoebadisk serve. Run as root after setup.sh, against a running server. The disk may be mounted but should be
 # idle: nothing is written to it. Puts the LUN in a new port group, aspen_check, sends each command COUNT times, and
 # reads the device's uio event counter, which the kernel raises once for each command it queues to the server. What the
 # server answers does not matter. Two controls show that the counter can be trusted: TEST UNIT READY, which the kernel
@@ -20,7 +20,7 @@ LUN_GROUP_FILE="/sys/kernel/config/target/iscsi/$IQN/tpgt_1/lun/lun_0/alua_tg_pt
 
 require_root
 command -v sg_raw >/dev/null || die "sg_raw not found; install sg3_utils"
-server_pid >/dev/null || die "amoeba-disk serve is not running (setup.sh)"
+server_pid >/dev/null || die "amoebadisk serve is not running (setup.sh)"
 bs="$(backstore_dir)" || die "no backstore $DISK under /sys/kernel/config/target/core/user_*"
 [[ -w $LUN_GROUP_FILE ]] || die "$LUN_GROUP_FILE not found; is $IQN set up (setup.sh)?"
 dev="$(wait_for_device)"

@@ -1,4 +1,4 @@
-# amoeba-disk: block devices on Aspen, exported over iSCSI
+# amoebadisk: block devices on Aspen, exported over iSCSI
 
 This package implements virtual block devices ("amoeba disks") stored in Aspen objects, and the daemon that serves them
 to the Linux iSCSI target. This document covers how the pieces fit together, where each behavior is implemented,
@@ -14,9 +14,9 @@ Related documents:
   failover.
 - `docs/superpowers/plans/2026-10-30-vdisk-engine.md` and `2026-10-31-native-tcmu.md`: the implementation plans for
   the engine and the native frontend. (`2026-10-31-tcmu-bridge.md` is the plan of the removed tcmu-runner bridge.)
-- `docs/amoeba-disk-tcmu-setup.md`: the operator guide (single-host walk-through, two-host failover, write cache, grow,
+- `docs/amoebadisk-tcmu-setup.md`: the operator guide (single-host walk-through, two-host failover, write cache, grow,
   restart).
-- `scripts/amoeba-disk-e2e/README.md`: the root-only end-to-end scripts.
+- `scripts/amoebadisk-e2e/README.md`: the root-only end-to-end scripts.
 
 ## 1. The stack
 
@@ -26,7 +26,7 @@ Related documents:
  LIO target (kernel) ── target_core_user (TCMU)
         │  shared-memory command ring, mmap of /dev/uioN           amoebadisk/tcmu/ring/
         │  generic netlink TCM-USER (device add/remove/reconfig)   amoebadisk/tcmu/Netlink.scala
- amoeba-disk serve (JVM, root, FFM downcalls)                      amoebadisk/tcmu/sys/Libc.scala
+ amoebadisk serve (JVM, root, FFM downcalls)                      amoebadisk/tcmu/sys/Libc.scala
         │  TcmuService (lifecycle) ── TcmuDevice (one per device)  amoebadisk/tcmu/
         │  ScsiCommands + Emulation (SCSI emulation)               amoebadisk/tcmu/scsi/
         │  LockableBlockDevice                                     amoebadisk/BlockDevice.scala
@@ -34,13 +34,13 @@ Related documents:
         │  AspenClient transactions and ranged reads/writes
  Aspen objects: config KV object, fence DataObject, DataObjectTKVL block map, block DataObjects
 
- targetcli ──(system D-Bus: org.kernel.TCMUService1)──> amoeba-disk serve   amoebadisk/tcmu/dbus/
+ targetcli ──(system D-Bus: org.kernel.TCMUService1)──> amoebadisk serve   amoebadisk/tcmu/dbus/
 ```
 
-There is no tcmu-runner and no plugin. `amoeba-disk serve` talks to the kernel's TCMU interface directly, through
+There is no tcmu-runner and no plugin. `amoebadisk serve` talks to the kernel's TCMU interface directly, through
 Java's Foreign Function & Memory API (`amoebadisk.tcmu.sys.Libc`), and does the SCSI emulation tcmu-runner used to do
 in Scala (`amoebadisk.tcmu.scsi`). It also owns tcmu-runner's D-Bus name, `org.kernel.TCMUService1`, so targetcli still
-sees the `user:aspen` backstore type. The two cannot run on one host: `amoeba-disk serve` refuses to start when the name
+sees the `user:aspen` backstore type. The two cannot run on one host: `amoebadisk serve` refuses to start when the name
 is already owned. It also refuses to start unless it runs as root.
 
 The engine below `LockableBlockDevice` knows nothing about SCSI or TCMU. `ScsiCommands` turns each CDB into
@@ -63,7 +63,7 @@ The main thing to understand is that **the disk is a cache with a single writer.
 
 | Thread | What runs on it |
 |--------|-----------------|
-| main | `Main.run_amoeba_disk_server`: startup, then `Thread.currentThread.join()` for the life of the process. |
+| main | `Main.run_amoebadisk_server`: startup, then `Thread.currentThread.join()` for the life of the process. |
 | `tcmu-netlink` (platform, daemon) | `Main.tcmuEventLoop`: blocks in `TcmuNetlink.receive`, hands each event to `TcmuService.onEvent`, and replies from the Future's completion, so a slow add does not hold up other events. |
 | `tcmu-<device>` (platform, daemon, one per served device) | `TcmuDevice.loop`: blocks in `UioChannel.await` (poll of the UIO fd and a wake-up pipe), takes every new entry off the ring and dispatches it. FFM downcalls pin virtual threads, so these are platform threads. |
 | the Aspen client's `ExecutionContext` | The engine's Futures. A command's completion runs on whichever thread completes its Future (`completionContext` is `parasitic`), under the device's ring read lock. |
@@ -128,10 +128,10 @@ not emit for primitive type arguments.
 
 | Path | What it holds |
 |------|---------------|
-| `cmdline/Main.scala` | The `amoeba-disk` program: `create`, `list`, `grow`, `delete`, `set-write-cache`, `set-access`, and `serve [--network-cache-dir]` (`run_amoeba_disk_server`, `tcmuEventLoop`). |
+| `cmdline/Main.scala` | The `amoebadisk` program: `create`, `list`, `grow`, `delete`, `set-write-cache`, `set-access`, and `serve [--network-cache-dir]` (`run_amoebadisk_server`, `tcmuEventLoop`). |
 | `deploy/dbus/org.kernel.TCMUService1.conf` | The D-Bus policy that lets root own `org.kernel.TCMUService1`. Installed in `/etc/dbus-1/system.d/`. |
-| `scripts/amoeba-disk-e2e/` | Root-only end-to-end scripts: setup, restart under I/O, grow, the kernel's ALUA pass-through, two-host failover, teardown, and fio jobs. |
-| `amoeba-disk`, `.jvmopts` | Both pass `--enable-native-access=ALL-UNNAMED` (the launcher's java command and the sbt test JVM). |
+| `scripts/amoebadisk-e2e/` | Root-only end-to-end scripts: setup, restart under I/O, grow, the kernel's ALUA pass-through, two-host failover, teardown, and fio jobs. |
+| `amoebadisk`, `.jvmopts` | Both pass `--enable-native-access=ALL-UNNAMED` (the launcher's java command and the sbt test JVM). |
 | `submodules/tcmu-runner` | tcmu-runner v1.5.4 sources: the reference for kernel interaction and SCSI behavior. Not built. |
 
 ## 3. How a disk is stored in Aspen
@@ -176,8 +176,8 @@ end of its last write; bytes past the object's length read as zero.
 
 | Setting | Values | Default | Set by |
 |---------|--------|---------|--------|
-| write cache | `write-through`, `write-back` | `write-through` | `amoeba-disk create --write-cache`, `amoeba-disk set-write-cache` |
-| access | `single`, `alua` | `single` | `amoeba-disk create --access`, `amoeba-disk set-access` |
+| write cache | `write-through`, `write-back` | `write-through` | `amoebadisk create --write-cache`, `amoebadisk set-write-cache` |
+| access | `single`, `alua` | `single` | `amoebadisk create --access`, `amoebadisk set-access` |
 
 `alua` with `write-back` is invalid: a failover would lose writes acknowledged from memory. All of these commands refuse
 it, and so does a device add. Both settings are in one key, so `DiskCatalog.changeSettings` needs only one key revision
@@ -187,8 +187,8 @@ commits nothing.
 `DiskHandle.open` reads the settings, and the handle keeps them until the device is added again. A change therefore
 takes effect when a server is restarted or the backstore re-added.
 
-Disks made before `settings` and the fence's last two fields existed cannot be loaded. `amoeba-disk delete` fails on
-such a disk, and `amoeba-disk list` fails while one exists.
+Disks made before `settings` and the fence's last two fields existed cannot be loaded. `amoebadisk delete` fails on
+such a disk, and `amoebadisk list` fails while one exists.
 
 Deleting a disk (`DiskCatalog.delete`) takes ownership first, which fences any live server. It then:
 1. deletes every block, each under its own fence revision;
@@ -196,7 +196,7 @@ Deleting a disk (`DiskCatalog.delete`) takes ownership first, which fences any l
 3. removes the object registration;
 4. removes the name.
 
-Each step can be re-run, so a crash midway leaves a disk that `amoeba-disk delete` can finish.
+Each step can be re-run, so a crash midway leaves a disk that `amoebadisk delete` can finish.
 
 ## 4. Ownership and fencing
 
@@ -240,7 +240,7 @@ durations are in `AmoebaDiskConfig`:
 owner waits `leaseDuration + leaseMargin` (5.5 s), renews its own lease, and only then serves anything. It loads the
 disk before the wait. It skips the wait if the fence it replaced was `released`, or if the disk is `single` and that
 fence names group 0 (`FenceState.mayBeLeased`). A `single` disk has only one path, so no initiator can read through the
-old server. One that replaces an `alua` owner, after a change of the access mode, does wait. `amoeba-disk delete` never
+old server. One that replaces an `alua` owner, after a change of the access mode, does wait. `amoebadisk delete` never
 waits, as it serves nothing.
 
 **Why no read is stale.** A settled read shows every transaction that committed before it began. So the old owner's last
@@ -420,7 +420,7 @@ cases cover these races.
 - otherwise: commits the new size under a key-revision requirement.
 
 A served disk then switches to the new geometry (`adoptSize`). Because grow is idempotent, a size reconfig whose reply
-was lost, or one that follows a CLI `amoeba-disk grow`, succeeds. `DiskHandle.grow` short-circuits a grow to the size
+was lost, or one that follows a CLI `amoebadisk grow`, succeeds. `DiskHandle.grow` short-circuits a grow to the size
 already being served.
 
 ### Stop and close
@@ -532,9 +532,9 @@ the Future never fails (`ScsiCommands.handle` turns every error into sense data)
 is completed directly; and `Ring.complete`'s outstanding-count check refuses a second completion.
 
 **Per-command trace.** `TcmuDevice.trace` describes each command at debug: opcode, LBA, length, FUA, `cmd_id`, latency,
-status and sense key. `amoeba-disk serve` logs at info and above, so none of this reaches its log. To see whether a
+status and sense key. `amoebadisk serve` logs at info and above, so none of this reaches its log. To see whether a
 command reaches the server at all, count the events of its uio device (`/sys/class/uio/uio<N>/event`), as
-`scripts/amoeba-disk-e2e/alua-check.sh` does.
+`scripts/amoebadisk-e2e/alua-check.sh` does.
 
 ## 8. Device lifecycle: netlink, configfs and UIO (`Netlink.scala`, `Configfs.scala`, `TcmuService`)
 
@@ -544,7 +544,7 @@ waits for a reply to each event. (If the kernel answers EOPNOTSUPP it logs a war
 Events that arrive before the SET_FEATURES ack are kept for the first `receive`. Each event (`TcmuEvent.Added`,
 `Removed`, `Reconfig`) is answered with the matching `*_DONE` command, `TCMU_ATTR_CMD_STATUS` (`0` or `-errno`) and
 the device id. The kernel blocks the targetcli operation until the reply, so a failed add is a failed targetcli
-command, and the reason is in amoeba-disk serve's log.
+command, and the reason is in amoebadisk serve's log.
 
 **`Main.tcmuEventLoop`** never returns. A failed or throwing `onEvent` replies `-EIO`, because the kernel waits for
 every reply. An unparseable message is logged at warn and dropped. A `receive` failure (for example ENOBUFS after
@@ -570,7 +570,7 @@ rejected with a message saying it was removed.
 5. `single` only: `acquire` (takes ownership, fencing any previous owner), with the same timeout. An `alua` disk is
    served in standby, without taking it, until an initiator activates this host (section 9).
 6. **Size.** A kernel size less than or equal to the Aspen size is served as is: READ CAPACITY and range checks use the
-   kernel's size, so a disk grown with `amoeba-disk grow` but not yet resized in targetcli still opens. A kernel size
+   kernel's size, so a disk grown with `amoebadisk grow` but not yet resized in targetcli still opens. A kernel size
    larger than the Aspen size is a grow, also in standby: the add logs a warning with both sizes and calls `grow` to the
    kernel size, and replies only once the grow has committed. Grow cannot be undone, so a targetcli size typo grows the
    disk for good; the warning makes it easy to spot.
@@ -595,7 +595,7 @@ entry is dropped crash-only first.
 cancelled first. A release that takes longer than `acquireTimeout` is abandoned and the disk closed crash-only.
 
 **Reconfig.** Size (`ReconfigChange.Size`): a smaller size or one not a multiple of the block size is `-EINVAL`; an
-equal size is a no-op. A larger size grows the Aspen disk if needed (a size the disk already has, after `amoeba-disk
+equal size is a no-op. A larger size grows the Aspen disk if needed (a size the disk already has, after `amoebadisk
 grow`, needs no commit), then `ScsiCommands.resized` serves the new size and arms a CAPACITY DATA HAS CHANGED unit
 attention. The reply is sent only after the grow committed. None of this needs ownership, so a host in standby does the
 same. It knows the disk's size only as of its own last open, grow or takeover. On such a host, a size between the one it
@@ -604,7 +604,7 @@ setting, or an unknown attribute, is refused with `-EINVAL`. A reconfig for a mi
 size reconfig is expected from targetcli's `set attribute dev_size=<bytes>` (configfs `attrib/dev_size`; not yet
 verified on a real kernel); targetcli has no resize command for user backstores.
 
-**Startup** (`Main.run_amoeba_disk_server`), in order: check `geteuid() == 0` ("Error: amoeba-disk serve must run as
+**Startup** (`Main.run_amoebadisk_server`), in order: check `geteuid() == 0` ("Error: amoebadisk serve must run as
 root"), start the Aspen client, open netlink, take the D-Bus name, then `TcmuService.startupScan`. The scan adds every
 `aspen` UIO device already present, resetting each ring first, so commands left by a previous process are failed back to
 the kernel for retry. Ownership of a `single` disk is taken again through `acquire`. An `alua` disk is in standby, even
@@ -716,7 +716,7 @@ do not wait for each other.
 | `DiskFailed` | MEDIUM ERROR, WRITE ERROR (3/0x0C00) on a write, UNRECOVERED READ ERROR (3/0x1100) otherwise |
 | anything else | HARDWARE ERROR (4/0x4400) |
 
-Expected errors (fenced, not owner, out of range, invalid request) are logged at debug, so `amoeba-disk serve` does not
+Expected errors (fenced, not owner, out of range, invalid request) are logged at debug, so `amoebadisk serve` does not
 write them; others go to the device's `FailureLog` as `disk-error`.
 
 ## 10. D-Bus service (`dbus/`)
@@ -782,8 +782,8 @@ reply status. A D-Bus `CheckConfig` failure is logged at info.
 
 | Event | What happens |
 |-------|--------------|
-| `amoeba-disk serve` crashes or restarts, `single` | The kernel keeps the devices; the initiator stalls. The restarted server's startup scan resets each ring, takes ownership again and serves. Commands not completed within the kernel's `cmd_time_out` (30 s default) fail. Write-through: nothing acknowledged is lost. Write-back: acknowledged, unflushed writes are lost, and a filesystem mounted on a live initiator can be silently corrupted. |
-| `amoeba-disk serve` crashes or restarts, `alua` | Nothing acknowledged is lost. The restarted server is in standby until it is activated again. |
+| `amoebadisk serve` crashes or restarts, `single` | The kernel keeps the devices; the initiator stalls. The restarted server's startup scan resets each ring, takes ownership again and serves. Commands not completed within the kernel's `cmd_time_out` (30 s default) fail. Write-through: nothing acknowledged is lost. Write-back: acknowledged, unflushed writes are lost, and a filesystem mounted on a live initiator can be silently corrupted. |
+| `amoebadisk serve` crashes or restarts, `alua` | Nothing acknowledged is lost. The restarted server is in standby until it is activated again. |
 | A second server takes the disk | The new owner bumps the fence. The old owner's commits abort, its next renewal finds the fence moved, and its disk stops with `Fenced`: its I/O returns NOT READY 0x040B. |
 | The active host dies, `alua` | The initiator activates another path. I/O pauses for the initiator's own detection time, about 5.5 s for the lease, and the takeover. |
 | The active host loses only its initiator network, `alua` | The same. The old host finds that it is fenced within about a second, drops its caches and reports standby. |
@@ -823,8 +823,8 @@ reply status. A D-Bus `CheckConfig` failure is logged at info.
 | `tcmu/TcmuServiceSuite` | Add/remove/reconfig against `FakeTcmuKernel`: geometry, grow on add, timeouts, serialization per minor, duplicate and stale adds, startup scan, `alua` disks in standby. |
 | `tcmu/TcmuDbusServiceSuite` | `HandlerLogic` (CheckConfig, ConfigDesc, ChangeMedium) without a bus. |
 | `tcmu/TcmuIntegrationSuite` | `FakeKernel` ring → real `TcmuDevice`/`ScsiCommands` → real `DiskHandle` on the in-process Aspen system: read-your-writes, FUA and FLUSH durability, UNMAP, grow before the targetcli resize, grow on add, fencing, and crashes after an acknowledged WRITE SAME, COMPARE AND WRITE and FORMAT UNIT. |
-| `cmdline/MainSuite` | `amoeba-disk` argument parsing and `tcmuEventLoop` (replies, `-EIO`, backoff, logging). |
-| `scripts/amoeba-disk-e2e/` | Root-only: targetcli through our D-Bus service, iSCSI login, ext4, fio, restart under I/O, grow, the kernel's ALUA pass-through, and failover between two machines. Not run automatically. |
+| `cmdline/MainSuite` | `amoebadisk` argument parsing and `tcmuEventLoop` (replies, `-EIO`, backoff, logging). |
+| `scripts/amoebadisk-e2e/` | Root-only: targetcli through our D-Bus service, iSCSI login, ext4, fio, restart under I/O, grow, the kernel's ALUA pass-through, and failover between two machines. Not run automatically. |
 
 `VirtualDisk` exposes `private[amoebadisk]` test hooks:
 - `commitGate`, `attemptGate`, `deleteLookupGate`, `readGate`: hold an operation at a precise point.
@@ -853,7 +853,7 @@ Use these to make a race deterministic rather than relying on timing. Flaky test
 | A targetcli create fails | The `tcmu: adding device ... failed at <step>` line; `TcmuService.add`/`readKernel`/`checkGeometry`; `CheckConfig` in `HandlerLogic`. |
 | targetcli does not show `user:aspen` | The D-Bus policy file, the "Serving org.kernel.TCMUService1" log line, `TcmuDbusService.start`; `busctl introspect org.kernel.TCMUService1 /org/kernel/TCMUService1/aspen`. |
 | Grow / resize | `TcmuService.resize` and `add` step 6 → `DiskHandle.grow` → `DiskCatalog.grow`; `ScsiCommands.resized`. |
-| Startup or restart problems | `Main.run_amoeba_disk_server`, `TcmuService.startupScan`, `TcmuNetlink.open`, `Configfs.control(...).resetRing`. |
+| Startup or restart problems | `Main.run_amoebadisk_server`, `TcmuService.startupScan`, `TcmuNetlink.open`, `Configfs.control(...).resetRing`. |
 | A new libc call | `sys/Libc.scala` (`fn`, `captureOpt`, `retrying`); `LibcSuite`. |
 | Change commit timing or limits | `AmoebaDiskConfig`; `urgent`, `dirtied`, `kick` and `throttleWrite` in `VirtualDisk`. |
 | Change how commits are built | `BlockCommitter.runDataTx` / `runMapTx`. |
@@ -865,7 +865,7 @@ Use these to make a race deterministic rather than relying on timing. Flaky test
 
 ## 14. Known limitations and planned work
 
-- **Failover has not been run between two machines.** `scripts/amoeba-disk-e2e/alua-failover.sh` does that. On a real
+- **Failover has not been run between two machines.** `scripts/amoebadisk-e2e/alua-failover.sh` does that. On a real
   kernel, `setup.sh` (without its fio job) and `alua-check.sh` have been run: on kernel 7.3 RTPG and STPG reach the
   server, and the kernel serves I/O in a port group at its default state. The other end-to-end scripts have not been
   run.

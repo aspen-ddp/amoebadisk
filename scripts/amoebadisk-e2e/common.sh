@@ -1,4 +1,4 @@
-# Shared settings and helpers for the amoeba-disk end-to-end scripts. Sourced, not run.
+# Shared settings and helpers for the amoebadisk end-to-end scripts. Sourced, not run.
 # shellcheck shell=bash disable=SC2034
 
 E2E_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,11 +10,11 @@ BLOCK_SIZE="${BLOCK_SIZE:-4096}"
 CONTROL="${CONTROL:-hw_block_size=$BLOCK_SIZE}"
 IQN="${IQN:-iqn.2026-10.io.github.aspen-ddp:${DISK}}"
 MOUNT="${MOUNT:-/mnt/$DISK}"
-AMOEBA_DISK="${AMOEBA_DISK:-$REPO/amoeba-disk}"
+AMOEBADISK="${AMOEBADISK:-$REPO/amoebadisk}"
 CLIENT_CONFIG="${CLIENT_CONFIG:-}"
-NETWORK_CACHE_DIR="${NETWORK_CACHE_DIR:-/var/lib/aspen/amoeba-disk-cache}"
-LOG="${LOG:-/var/log/aspen-amoeba-disk-server.log}"
-# How long amoeba-disk serve may take to start (Aspen client, D-Bus, startup scan)
+NETWORK_CACHE_DIR="${NETWORK_CACHE_DIR:-/var/lib/aspen/amoebadisk-cache}"
+LOG="${LOG:-/var/log/aspen-amoebadisk-server.log}"
+# How long amoebadisk serve may take to start (Aspen client, D-Bus, startup scan)
 START_TIMEOUT="${START_TIMEOUT:-60}"
 
 BUS_NAME=org.kernel.TCMUService1
@@ -30,14 +30,14 @@ require_root() {
   [[ $EUID -eq 0 ]] || die "run as root"
 }
 
-# amoeba-disk serve replaces tcmu-runner: both serve org.kernel.TCMUService1 and the TCMU devices
+# amoebadisk serve replaces tcmu-runner: both serve org.kernel.TCMUService1 and the TCMU devices
 refuse_tcmu_runner() {
   if systemctl is-active --quiet tcmu-runner 2>/dev/null || pgrep -x tcmu-runner >/dev/null; then
     die "tcmu-runner is running; stop and disable it first (systemctl disable --now tcmu-runner)"
   fi
 }
 
-# The JVM's command line. The amoeba-disk launcher runs java as its child, so the JVM is what has to be killed.
+# The JVM's command line. The amoebadisk launcher runs java as its child, so the JVM is what has to be killed.
 SERVER_PATTERN='io\.github\.aspen_ddp\.amoebadisk\.cmdline\.Main serve'
 
 server_pid() {
@@ -46,7 +46,7 @@ server_pid() {
   echo "${pids%%$'\n'*}"
 }
 
-# The client config a running amoeba-disk serve was started with: the argument after the main class, "serve" and
+# The client config a running amoebadisk serve was started with: the argument after the main class, "serve" and
 # "--config" on its command line
 server_config() {
   local args i
@@ -61,30 +61,30 @@ server_config() {
   return 1
 }
 
-# amoeba-disk serve reads its client config only at startup, so one started before the config was rewritten (say by
+# amoebadisk serve reads its client config only at startup, so one started before the config was rewritten (say by
 # bootstrapping a new system) still talks to the old system and every Aspen request times out
 check_running_server() {
   local pid=$1 config started
-  config="$(server_config "$pid")" || die "cannot find the client config on amoeba-disk serve's (pid $pid) command line"
+  config="$(server_config "$pid")" || die "cannot find the client config on amoebadisk serve's (pid $pid) command line"
   if [[ -n $CLIENT_CONFIG && "$(realpath -m "$CLIENT_CONFIG")" != "$(realpath -m "$config")" ]]; then
-    die "amoeba-disk serve (pid $pid) runs with client config $config, not $CLIENT_CONFIG; kill it first (teardown.sh)"
+    die "amoebadisk serve (pid $pid) runs with client config $config, not $CLIENT_CONFIG; kill it first (teardown.sh)"
   fi
   [[ -f $config ]] ||
-    die "amoeba-disk serve (pid $pid) client config $config no longer exists; kill it first (teardown.sh)"
+    die "amoebadisk serve (pid $pid) client config $config no longer exists; kill it first (teardown.sh)"
   started=$((EPOCHSECONDS - $(ps -o etimes= -p "$pid")))
   if (($(stat -c %Y "$config") > started)); then
-    die "$config changed after amoeba-disk serve (pid $pid) started, so it still uses the old one;" \
+    die "$config changed after amoebadisk serve (pid $pid) started, so it still uses the old one;" \
       "kill it first (teardown.sh)"
   fi
 }
 
-# Starts amoeba-disk serve in the background and waits until it serves (its startup scan has finished).
+# Starts amoebadisk serve in the background and waits until it serves (its startup scan has finished).
 # A running server is reused only if it was started with CLIENT_CONFIG (when set) and that file is unchanged since.
 start_server() {
   local pid lines deadline
   if pid="$(server_pid)"; then
     check_running_server "$pid"
-    echo "amoeba-disk serve already running (pid $pid)"
+    echo "amoebadisk serve already running (pid $pid)"
     return 0
   fi
   [[ -n $CLIENT_CONFIG ]] || die "set CLIENT_CONFIG to the aspen-client-config.yaml to use"
@@ -93,19 +93,19 @@ start_server() {
   touch "$LOG"
   lines="$(wc -l < "$LOG")"
   # Its own session, so that a ^C to this script does not reach it
-  setsid "$AMOEBA_DISK" serve --config "$CLIENT_CONFIG" --network-cache-dir "$NETWORK_CACHE_DIR" </dev/null >>"$LOG" 2>&1 &
+  setsid "$AMOEBADISK" serve --config "$CLIENT_CONFIG" --network-cache-dir "$NETWORK_CACHE_DIR" </dev/null >>"$LOG" 2>&1 &
   # The launcher, which exits with the JVM
   pid=$!
   deadline=$((SECONDS + START_TIMEOUT))
   until grep -q "Serving virtual disks through TCMU" <<<"$(tail -n "+$((lines + 1))" "$LOG")"; do
     if ! kill -0 "$pid" 2>/dev/null; then
       tail -n "+$((lines + 1))" "$LOG" >&2
-      die "amoeba-disk serve exited during startup; see $LOG"
+      die "amoebadisk serve exited during startup; see $LOG"
     fi
-    ((SECONDS < deadline)) || die "amoeba-disk serve did not start within ${START_TIMEOUT}s; see $LOG"
+    ((SECONDS < deadline)) || die "amoebadisk serve did not start within ${START_TIMEOUT}s; see $LOG"
     sleep 0.5
   done
-  echo "amoeba-disk serve serving (pid $(server_pid), log $LOG)"
+  echo "amoebadisk serve serving (pid $(server_pid), log $LOG)"
 }
 
 # Crash-only: there is no clean shutdown, so stopping is kill -9
@@ -115,14 +115,14 @@ kill_server() {
     pkill -9 -f "$SERVER_PATTERN"
     deadline=$((SECONDS + 10))
     while server_pid >/dev/null; do
-      ((SECONDS < deadline)) || die "amoeba-disk serve (pid $pid) did not exit within 10s of kill -9"
+      ((SECONDS < deadline)) || die "amoebadisk serve (pid $pid) did not exit within 10s of kill -9"
       sleep 0.1
     done
-    echo "killed amoeba-disk serve (pid $pid)"
+    echo "killed amoebadisk serve (pid $pid)"
   fi
 }
 
-# The Task 10 checks: amoeba-disk serve exports the handler object and targetcli sees the user:aspen backstore type
+# The Task 10 checks: amoebadisk serve exports the handler object and targetcli sees the user:aspen backstore type
 check_dbus() {
   local intro
   intro="$(busctl introspect "$BUS_NAME" "$HANDLER_PATH")" ||

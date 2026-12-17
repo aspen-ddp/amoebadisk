@@ -1,7 +1,7 @@
 ### Amoeba disks
-- A virtual block device on Aspen. `DiskCatalog` names disks in registry namespace `amoeba-disk`; CLI `amoeba-disk
+- A virtual block device on Aspen. `DiskCatalog` names disks in registry namespace `amoeba-disk`; CLI `amoebadisk
   create`, `list`, `grow`, `delete`, `set-write-cache`, `set-access`. Full design: `DESIGN.md` here; setup:
-  `docs/amoeba-disk-tcmu-setup.md`
+  `docs/amoebadisk-tcmu-setup.md`
 - Per disk: a KV config object (geometry plus a `DataObjectTKVL` block map) and a DataObject fence. The owner takes
   ownership by overwriting the fence and every commit carries a `SharedRevisionLock` on it, so a newer owner fences
   out older ones
@@ -30,7 +30,7 @@
   (`snapshot`, `overlapping`, `mergeAll`, `removeUpTo`), never one per write
 - The block map's `LruTierCache(anyRoot = true)` relies on it being the single writer; `BlockMap.refresh` clears it
   (Aspen's `client/tkvl/CLAUDE.md`)
-- `amoeba-disk serve` drives the kernel's TCMU interface directly through FFM (`amoebadisk.tcmu`: netlink, configfs, the
+- `amoebadisk serve` drives the kernel's TCMU interface directly through FFM (`amoebadisk.tcmu`: netlink, configfs, the
   `/dev/uioN` ring, SCSI emulation in `amoebadisk.tcmu.scsi`; Java parts under `src/main/java/.../amoebadisk`) and owns
   `org.kernel.TCMUService1` on the system D-Bus so targetcli sees `user:aspen`. It runs as root and refuses to start
   while tcmu-runner holds that name. `LockableBlockDevice` is the frontend seam

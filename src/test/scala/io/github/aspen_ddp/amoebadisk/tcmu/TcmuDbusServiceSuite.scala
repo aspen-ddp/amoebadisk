@@ -39,7 +39,7 @@ class TcmuDbusServiceSuite extends AnyFunSuite with Matchers:
 
   test("ChangeMedium is refused"):
     logic("vd1").changeMedium("so1", 1024L, "aspen/vd1") should be (
-      (-95, "ChangeMedium is not supported by amoeba-disk serve"))
+      (-95, "ChangeMedium is not supported by amoebadisk serve"))
 
   test("disk existence maps DiskNotFound to false and passes other failures on"):
     given ExecutionContext = ExecutionContext.parasitic

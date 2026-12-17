@@ -3,7 +3,7 @@
 # DESTROYS THE DISK'S CONTENT. Writes only to the multipath device named by MPATH_DEV, after asking for confirmation.
 #
 # Three times, fio writes through the multipath device with crc32c headers while the operator breaks the host that
-# serves it: kill -9 of its amoeba-disk serve, then its initiator network cut, then its Aspen network cut. Each time the
+# serves it: kill -9 of its amoebadisk serve, then its initiator network cut, then its Aspen network cut. Each time the
 # script checks that I/O moves to the other host, that fio sees no error, and that every block written reads back as
 # written in that round: each round has its own random seed, so a block left from an earlier one fails too. The operator
 # runs the commands it prints on the hosts. It changes nothing there or in this machine's multipath and iSCSI
@@ -223,7 +223,7 @@ INFO
 read -r -p "Type $MPATH_DEV to go on: " answer || die "no answer"
 [[ $answer == "$MPATH_DEV" ]] || die "not confirmed; nothing was written"
 
-round kill-server "the active host's amoeba-disk serve is killed" kill_server_commands restart_server_commands
+round kill-server "the active host's amoebadisk serve is killed" kill_server_commands restart_server_commands
 round initiator-network "the active host loses its initiator network" cut_initiator_commands restore_initiator_commands
 round aspen-network "the active host loses its Aspen network" cut_aspen_commands restore_aspen_commands
 

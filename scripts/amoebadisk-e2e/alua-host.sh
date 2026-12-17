@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # Configures this machine as host 1 or host 2 of a disk that two hosts serve, with explicit ALUA failover between them.
 # Run as root, once on each host: alua-host.sh 1 on one, alua-host.sh 2 on the other. Idempotent: it does only the steps
-# not yet done, so run it again to restart a killed amoeba-disk serve or after a reboot, with the same settings except
+# not yet done, so run it again to restart a killed amoebadisk serve or after a reboot, with the same settings except
 # SIZE, if the disk has grown. It does not save the targetcli configuration, which has no place for the relative target
 # port ids.
 #
-# The Aspen disk must exist, with access mode alua: amoeba-disk create ... --access alua. Nothing here changes its
+# The Aspen disk must exist, with access mode alua: amoebadisk create ... --access alua. Nothing here changes its
 # settings. A machine set up by setup.sh is refused: run teardown.sh there first.
 #
 # Both hosts get the same target name and, in the same order, portal groups 1 and 2, a LUN in each, and the disk's port
 # groups host1 (id 1, with portal group 1's LUN) and host2 (id 2, with portal group 2's). Host N enables only portal
-# group N, on its own address: that is how amoeba-disk serve knows which port group is its own.
+# group N, on its own address: that is how amoebadisk serve knows which port group is its own.
 #
 # Variables. Required: CLIENT_CONFIG; HOST_IP, this host's IPv4 address on the initiator's network; INITIATOR_IQN, the
 # InitiatorName in the initiator's /etc/iscsi/initiatorname.iscsi. The same on both hosts (see common.sh for defaults):
-# DISK, SIZE, BLOCK_SIZE, CONTROL, IQN. Also: AMOEBA_DISK, NETWORK_CACHE_DIR, LOG, START_TIMEOUT.
+# DISK, SIZE, BLOCK_SIZE, CONTROL, IQN. Also: AMOEBADISK, NETWORK_CACHE_DIR, LOG, START_TIMEOUT.
 #
 # SIZE must be the disk's current Aspen size, also after a grow. A larger one would grow the disk for good, and with a
-# smaller one I/O past it would fail after a failover. It is compared with `amoeba-disk list`, which rounds to 0.1 of a
+# smaller one I/O past it would fail after a failover. It is compared with `amoebadisk list`, which rounds to 0.1 of a
 # unit (0.1 GiB for a disk of some GiB), so a smaller difference is not noticed: give the exact size, in bytes if need
 # be.
 set -euo pipefail
@@ -61,7 +61,7 @@ delete_portals() {
   done
 }
 
-# amoeba-disk serve reads a disk's settings when its device is added. A backstore that setup.sh made may have been added
+# amoebadisk serve reads a disk's settings when its device is added. A backstore that setup.sh made may have been added
 # before the disk became alua, and would still be served as single, possibly write-back. This script creates both portal
 # groups before the backstore and any LUN, so one without them is not its own, even after an interrupted run.
 refuse_foreign_setup() {
@@ -74,7 +74,7 @@ refuse_foreign_setup() {
   fi
 }
 
-# SIZE in bytes: digits with an optional K, M, G or T, as amoeba-disk create takes it
+# SIZE in bytes: digits with an optional K, M, G or T, as amoebadisk create takes it
 size_bytes() {
   local shift=0
   [[ $1 =~ ^([0-9]+)([KkMmGgTt]?)$ ]] || die "SIZE $1 is not a byte count with an optional K, M, G or T suffix"
@@ -87,7 +87,7 @@ size_bytes() {
   echo $((10#${BASH_REMATCH[1]} << shift))
 }
 
-# A byte count as `amoeba-disk list` shows it (CommandSupport.formatBytes): one decimal, rounded half up
+# A byte count as `amoebadisk list` shows it (CommandSupport.formatBytes): one decimal, rounded half up
 listed_size() {
   local n=$1 unit=1024 tenths name
   if ((n < 1024)); then
@@ -104,13 +104,13 @@ listed_size() {
   echo "$((tenths / 10)).$((tenths % 10)) $name"
 }
 
-# Checks the disk's line in the output of `amoeba-disk list`:
+# Checks the disk's line in the output of `amoebadisk list`:
 #   <name>  10.0 GiB  block 4096  object <n>  write-through  alua  <disk id>
 check_disk() {
   local access listed bytes given
   access="$(awk -v d="$DISK" '$1 == d { print $(NF - 1) }' <<<"$1")"
   [[ -n $access ]] ||
-    die "no disk $DISK; create it with: amoeba-disk create --config $CLIENT_CONFIG $DISK $SIZE --group <group> --access alua"
+    die "no disk $DISK; create it with: amoebadisk create --config $CLIENT_CONFIG $DISK $SIZE --group <group> --access alua"
   [[ $access == alua ]] || die "disk $DISK has access mode $access, not alua; create one with --access alua"
   listed="$(awk -v d="$DISK" '$1 == d { print $2, $3 }' <<<"$1")"
   bytes="$(size_bytes "$SIZE")" || exit 1
@@ -126,7 +126,7 @@ if [[ -d "$(tpg_dir "$OTHER")/lun/lun_0" ]] && tpg_enabled "$OTHER"; then
   die "portal group $OTHER of $IQN is enabled here, so this machine is host $OTHER; run teardown.sh first"
 fi
 
-disks="$("$AMOEBA_DISK" list --config "$CLIENT_CONFIG")" || die "amoeba-disk list failed:"$'\n'"$disks"
+disks="$("$AMOEBADISK" list --config "$CLIENT_CONFIG")" || die "amoebadisk list failed:"$'\n'"$disks"
 check_disk "$disks"
 
 modprobe target_core_user
@@ -185,7 +185,7 @@ for n in 1 2; do
   fi
 done
 
-# The groups' ALUA states are left as the kernel sets them, active/optimized: amoeba-disk serve keeps the real state,
+# The groups' ALUA states are left as the kernel sets them, active/optimized: amoebadisk serve keeps the real state,
 # and the kernel would reject I/O in a group it believes to be in standby
 for n in 1 2; do
   group="$bs/alua/host$n"
@@ -210,7 +210,7 @@ if ! tpg_enabled "$HOST"; then
 fi
 
 # Prints "<group> <id> <relative target port id> <enabled>" for each LUN in a port group of the backstore, read as
-# amoeba-disk serve does (Configfs.portGroups). Its own group is the one with an enabled port. The kernel ends each line
+# amoebadisk serve does (Configfs.portGroups). Its own group is the one with an enabled port. The kernel ends each line
 # of `members` with a NUL too.
 port_groups() {
   local group line fabric tpg lun
@@ -238,12 +238,12 @@ fi
 cat <<INFO
 
 This machine is host $HOST of $DISK: $IQN, portal group $HOST, on $HOST_IP:3260. It is in standby until the initiator
-activates it, also after a restart of amoeba-disk serve.
+activates it, also after a restart of amoebadisk serve.
 
 Next:
   1. Run alua-host.sh $OTHER on the other host, with the same DISK, SIZE, BLOCK_SIZE, CONTROL, IQN and
      INITIATOR_IQN, and its own HOST_IP.
-  2. On the initiator, with multipath.conf as in docs/amoeba-disk-tcmu-setup.md, for the address of each host:
+  2. On the initiator, with multipath.conf as in docs/amoebadisk-tcmu-setup.md, for the address of each host:
        iscsiadm -m discovery -t st -p <address>
      then log in to both, and look for one multipath device with two paths:
        iscsiadm -m node -T $IQN --login
